@@ -16,7 +16,7 @@ import java.util.List;
 @CrossOrigin
 public class ProductsController
 {
-    private ProductDao productDao;
+    private final ProductDao productDao;
 
     @Autowired
     public ProductsController(ProductDao productDao)
@@ -35,6 +35,10 @@ public class ProductsController
         try
         {
             return productDao.search(categoryId, minPrice, maxPrice, subCategory);
+        }
+        catch (ResponseStatusException ex)
+        {
+            throw ex; // keep intended HTTP code
         }
         catch(Exception ex)
         {
@@ -55,6 +59,10 @@ public class ProductsController
 
             return product;
         }
+        catch (ResponseStatusException ex)
+        {
+            throw ex;
+        }
         catch(Exception ex)
         {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Oops... our bad.");
@@ -62,12 +70,16 @@ public class ProductsController
     }
 
     @PostMapping()
-    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Product addProduct(@RequestBody Product product)
     {
         try
         {
             return productDao.create(product);
+        }
+        catch (ResponseStatusException ex)
+        {
+            throw ex;
         }
         catch(Exception ex)
         {
@@ -76,12 +88,22 @@ public class ProductsController
     }
 
     @PutMapping("{id}")
-    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')") //first bug was Role_ADMIN
     public void updateProduct(@PathVariable int id, @RequestBody Product product)
     {
         try
         {
-            productDao.create(product);
+            // Ensure path id wins (prevents mismatch bugs)
+            product.setProductId(id); // <-- adjust name if your model uses getId()/setId()
+            var existing = productDao.getById(id);
+            if(existing == null)
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+
+            productDao.update(id, product); // <-- MUST be update, not create
+        }
+        catch (ResponseStatusException ex)
+        {
+            throw ex;
         }
         catch(Exception ex)
         {
@@ -90,7 +112,7 @@ public class ProductsController
     }
 
     @DeleteMapping("{id}")
-    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteProduct(@PathVariable int id)
     {
         try
@@ -101,6 +123,10 @@ public class ProductsController
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 
             productDao.delete(id);
+        }
+        catch (ResponseStatusException ex)
+        {
+            throw ex;
         }
         catch(Exception ex)
         {
